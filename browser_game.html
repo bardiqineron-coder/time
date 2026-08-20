@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fusion Explorer - Pixel Edition</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f0f0f0;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(0,0,0,0.05) 1px, transparent 1px),
+                radial-gradient(circle at 50% 50%, rgba(0,0,0,0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        #game-container {
+            position: relative;
+            width: 1024px;
+            height: 768px;
+            background-color: #87ceeb;
+            margin: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            border: 4px solid #333;
+            image-rendering: pixelated;
+        }
+        #canvas {
+            display: block;
+            background-color: #87ceeb;
+            width: 1024px;
+            height: 768px;
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+        #ui-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(255,255,255,0.9);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            width: 250px;
+            z-index: 10;
+            border: 2px solid #333;
+            font-family: 'Courier New', monospace;
+        }
+        #inventory-panel, #fusion-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255,255,255,0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 20;
+            display: none;
+            border: 3px solid #333;
+            font-family: 'Courier New', monospace;
+        }
+        .panel-header {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #333;
+            font-family: 'Courier New', monospace;
+        }
+        .item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .item-slot {
+            border: 2px solid #333;
+            border-radius: 3px;
+            padding: 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.1s;
+            background-color: #f8f8f8;
+            image-rendering: pixelated;
+        }
+        .item-slot:hover {
+            border-color: #ffd700;
+            transform: scale(1.02);
+            background-color: #fff8dc;
+        }
+        .item-slot.selected {
+            border-color: #ffd700;
+            background-color: #fff8dc;
+        }
+        .item-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 2px;
+            margin: 4px auto;
+            display: block;
+            image-rendering: pixelated;
+        }
+        .item-label {
+            font-size: 10px;
+            margin-top: 4px;
+            color: #333;
+            font-family: 'Courier New', monospace;
+        }
+        .item-count {
+            font-size: 9px;
+            color: #666;
+            font-family: 'Courier New', monospace;
+        }
+        .fusion-result {
+            text-align: center;
+            margin: 15px 0;
+            padding: 8px;
+            background-color: #e8f5e8;
+            border-radius: 3px;
+            border-left: 3px solid #4caf50;
+            font-family: 'Courier New', monospace;
+        }
+        .instructions {
+            font-size: 10px;
+            color: #666;
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid #eee;
+            font-family: 'Courier New', monospace;
+        }
+        .button {
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            margin: 4px;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #333;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .button:hover {
+            background-color: #45a049;
+            transform: translateY(-1px);
+        }
+        .button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        #message {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.8);
+            color: #0f0;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            z-index: 15;
+            opacity: 0;
+            transition: opacity 0.3s;
+            border: 2px solid #0f0;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 5px #0f0;
+        }
+        #message.visible {
+            opacity: 1;
+        }
+        .pixel-font {
+            font-family: 'Courier New', monospace;
+            letter-spacing: 0.5px;
+        }
+        .stats-bar {
+            background-color: rgba(0,0,0,0.3);
+            border: 1px solid #333;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 4px 0;
+            height: 8px;
+        }
+        .stats-fill {
+            height: 100%;
+            background-color: #0f0;
+            transition: width 0.3s;
+        }
+        .stats-fill.hunger { background-color: #ff6b6b; }
+        .stats-fill.thirst { background-color: #4fc3f7; }
+        .npc-dialog {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.9);
+            color: #ff0;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 18;
+            border: 2px solid #ff0;
+            font-family: 'Courier New', monospace;
+            max-width: 300px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .npc-dialog.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="pixel-font">Fusion Explorer - Pixel Edition</h1>
+    <div id="game-container">
+        <canvas id="canvas" width="1024" height="768"></canvas>
+        <div id="ui-panel">
+            <div class="pixel-font">Position: <span id="position">(0, 0)</span></div>
+            <div class="pixel-font">Biome: <span id="biome">Unknown</span></div>
+            <div class="pixel-font">FPS: <span id="fps">0</span></div>
+            <div class="stats-bar">
+                <div class="stats-fill hunger" id="hunger-bar"></div>
+            </div>
+            <div class="pixel-font" id="hunger-text">Hunger: 100%</div>
+            <div class="stats-bar">
+                <div class="stats-fill thirst" id="thirst-bar"></div>
+            </div>
+            <div class="pixel-font" id="thirst-text">Thirst: 100%</div>
+        </div>
+        <div id="message"></div>
+        <div id="npc-dialog"></div>
+    </div>
+    
+    <div id="inventory-panel">
+        <div class="panel-header">
+            <h2>Inventory</h2>
+            <button class="button" id="close-inventory">Close</button>
+        </div>
+        <div class="item-grid" id="inventory-grid"></div>
+        <div class="instructions">
+            Click items to select for fusion (max 2)<br>
+            Press 'F' to open fusion menu
+        </div>
+    </div>
+    
+    <div id="fusion-panel">
+        <div class="panel-header">
+            <h2>Fusion Crafting</h2>
+            <button class="button" id="close-fusion">Close</button>
+        </div>
+        <div class="item-grid" id="fusion-grid"></div>
+        <div id="selected-items">
+            <h3 class="pixel-font">Selected for fusion:</h3>
+            <div id="selected-display"></div>
+        </div>
+        <div class="fusion-result" id="fusion-result">
+            <h3 class="pixel-font">Result:</h3>
+            <div id="result-display"></div>
+        </div>
+        <div class="instructions">
+            Click items to select/deselect<br>
+            <button class="button" id="fuse-button">Fuse Items (C)</button>
+            <button class="button" id="clear-button">Clear Selection (X)</button>
+            <button class="button" id="close-fusion-button">Close (ESC)</button>
+        </div>
+    </div>
+
+    <script>
+        // Game constants
+        const TILE_SIZE = 32;
+        const CANVAS_WIDTH = 1024;
+        const CANVAS_HEIGHT = 768;
+        const WORLD_WIDTH = 32;  // tiles
+        const WORLD_HEIGHT = 24; // tiles
+        
+        // Colors for biomes (more pixel-art friendly)
+        const BIOME_COLORS = {
+            'grass': '#7cfc00',      // Lawn green
+            'forest': '#228b22',     // Forest green
+            'mountain': '#8b8b83',   // Dim gray
+            'water': '#00bfff',      // Deep sky blue
+            'dirt': '#8b4513',       // Saddle brown
+            'path': '#deb887',       // Burlywood
+            'copper_ore': '#b87333', // Copper
+            'iron_ore': '#cd7f32',   // Bronze
+            'diamond_ore': '#b9f2ff' // Light blue
+        };
+        
+        // Item definitions with progression
+        const ITEMS = {
+            // Basic resources
+            'wood': {name: 'Wood', color: '#8b4513', tier: 0, symbol: '🌳'},
+            'stone': {name: 'Stone', color: '#8b8b83', tier: 0, symbol: '🪨'},
+            'leaf': {name: 'Leaf', color: '#228b22', tier: 0, symbol: '🍃'},
+            'flower': {name: 'Flower', color: '#ffd700', tier: 0, symbol: '🌸'},
+            'berry': {name: 'Berry', color: '#ff0000', tier: 0, symbol: '🍓'},
+            'mushroom': {name: 'Mushroom', color: '#9400d3', tier: 0, symbol: '🍄'},
+            'feather': {name: 'Feather', color: '#ffffff', tier: 0, symbol: '🪶'},
+            'bone': {name: 'Bone', color: '#ffffff', tier: 0, symbol: '🦴'},
+            'clay': {name: 'Clay', color: '#ff8c00', tier: 0, symbol: '🏺'},
+            'herb': {name: 'Herb', color: '#006400', tier: 0, symbol: '🌿'},
+            
+            // Metals (progression)
+            'copper': {name: 'Copper', color: '#b87333', tier: 1, symbol: '🔶'},
+            'iron': {name: 'Iron', color: '#cd7f32', tier: 2, symbol: '⚙️'},
+            'diamond': {name: 'Diamond', color: '#b9f2ff', tier: 3, symbol: '💎'},
+            
+            // Tools and crafted items
+            'axe': {name: 'Axe', color: '#8b8b83', tier: 1, symbol: '🪓'},
+            'pickaxe': {name: 'Pickaxe', color: '#cd7f32', tier: 2, symbol: '⛏️'},
+            'sword': {name: 'Sword', color: '#b9f2ff', tier: 3, symbol: '⚔️'},
+            'branch': {name: 'Branch', color: '#8b4513', tier: 0, symbol: '🌿'},
+            'knife': {name: 'Knife', color: '#8b8b83', tier: 0, symbol: '🔪'},
+            'potion': {name: 'Potion', color: '#0000ff', tier: 0, symbol: '🧪'},
+            'medicine': {name: 'Medicine', color: '#ff0000', tier: 0, symbol: '💊'},
+            'arrow': {name: 'Arrow', color: '#8b4513', tier: 0, symbol: '➡️'},
+            'bow': {name: 'Bow', color: '#8b4513', tier: 0, symbol: '🏹'},
+            'jewelry': {name: 'Jewelry', color: '#ffd700', tier: 0, symbol: '💎'},
+            'jam': {name: 'Jam', color: '#ff0000', tier: 0, symbol: '🍯'},
+            'fence': {name: 'Fence', color: '#8b4513', tier: 0, symbol: '🟫'},
+            'plank': {name: 'Plank', color: '#8b4513', tier: 0, symbol: '🪵'},
+            'bandage': {name: 'Bandage', color: '#ffffff', tier: 0, symbol: '🩹'},
+            'elixir': {name: 'Elixir', color: '#9400d3', tier: 0, symbol: '🧪'}
+        };
+        
+        // Fusion recipes: [item1, item2] -> result
+        const FUSION_RECIPES = [
+            // Basic tools
+            [['wood', 'stone'], 'axe'],
+            [['wood', 'leaf'], 'branch'],
+            [['stone', 'leaf'], 'knife'],
+            [['berry', 'herb'], 'potion'],
+            [['mushroom', 'herb'], 'medicine'],
+            [['feather', 'bone'], 'arrow'],
+            [['wood', 'flower'], 'bow'],
+            [['stone', 'flower'], 'jewelry'],
+            [['clay', 'berry'], 'jam'],
+            [['wood', 'clay'], 'fence'],
+            
+            // Metal progression
+            [['stone', 'stone'], 'copper'], // Basic metal from stone
+            [['copper', 'copper'], 'iron'], // Better metal
+            [['iron', 'iron'], 'diamond'], // Premium material
+            
+            // Advanced tools
+            [['axe', 'wood'], 'plank'],
+            [['pickaxe', 'stone'], 'iron'], // Mining upgrade
+            [['sword', 'wood'], 'axe'], // Weapon upgrade
+            [['knife', 'leaf'], 'bandage'],
+            [['potion', 'medicine'], 'elixir']
+        ];
+        
+        // NPC definitions
+        const NPCS = [
+            {
+                id: 'wise-old-man',
+                name: 'Wise Old Man',
+                x: 10,
+                y: 15,
+                color: '#8b4513',
+                dialogues: [
+                    "Greetings, traveler! The world holds many secrets.",
+                    "Have you discovered the art of fusion yet?",
+                    "Remember: wood and stone make a fine axe.",
+                    "The mountains hide rich ores for the brave.",
+                    "Stay vigilant, and your hunger shall be sated."
+                ],
+                currentDialogue: 0
+            },
+            {
+                id: 'forest-guardian',
+                name: 'Forest Guardian',
+                x: 20,
+                y: 8,
+                color: '#228b22',
+                dialogues: [
+                    "The forest provides for those who respect it.",
+                    "Leaves and flowers can create beautiful things.",
+                    "Protect the green, and it shall protect you.",
+                    "Listen to the whispers of the wind.",
+                    "Nature's bounty is yours to discover."
+                ],
+                currentDialogue: 0
+            },
+            {
+                id: 'mountain-miner',
+                name: 'Mountain Miner',
+                x: 5,
+                y: 5,
+                color: '#cd7f32',
+                dialogues: [
+                    "Ho there! Looking for some quality ore?",
+                    "Stone upon stone yields copper, I've found.",
+                    "Copper combined makes iron, strong and true.",
+                    "Iron fused creates diamonds, rare and bright!",
+                    "Dig deep, and riches shall be yours."
+                ],
+                currentDialogue: 0
+            }
+        ];
+        
+        // World generation
+        class World {
+            constructor(width, height) {
+                this.width = width;
+                this.height = height;
+                this.tiles = [];
+                this.generateWorld();
+            }
+            
+            generateWorld() {
+                // Generate biome map using noise-like approach
+                this.biomeMap = [];
+                for (let y = 0; y < this.height; y++) {
+                    this.biomeMap[y] = [];
+                    for (let x = 0; x < this.width; x++) {
+                        // Simple biome generation based on position and some randomness
+                        const noise = Math.sin(x * 0.1) * Math.cos(y * 0.1) + 
+                                    (Math.random() - 0.5) * 0.2;
+                                    
+                        let biome;
+                        if (noise > 0.3) {
+                            biome = 'forest';
+                        } else if (noise > 0.1) {
+                            biome = 'grass';
+                        } else if (noise > -0.1) {
+                            biome = 'dirt';
+                        } else if (noise > -0.3) {
+                            biome = 'mountain';
+                        } else {
+                            biome = 'water';
+                        }
+                        
+                        // Add some ore spots in mountains
+                        if (biome === 'mountain' && Math.random() < 0.05) {
+                            const oreType = Math.random();
+                            if (oreType < 0.3) biome = 'copper_ore';
+                            else if (oreType < 0.6) biome = 'iron_ore';
+                            else biome = 'diamond_ore';
+                        }
+                        
+                        // Add paths
+                        if (Math.random() < 0.03) biome = 'path';
+                        
+                        this.biomeMap[y][x] = biome;
+                    }
+                }
+                
+                // Create tile objects
+                for (let y = 0; y < this.height; y++) {
+                    this.tiles[y] = [];
+                    for (let x = 0; x < this.width; x++) {
+                        this.tiles[y][x] = new Tile(x, y, this.biomeMap[y][x]);
+                    }
+                }
+            }
+            
+            getTileAt(x, y) {
+                const tileX = Math.floor(x / TILE_SIZE);
+                const tileY = Math.floor(y / TILE_SIZE);
+                if (tileX >= 0 && tileX < this.width && tileY >= 0 && tileY < this.height) {
+                    return this.tiles[tileY][tileX];
+                }
+                return null;
+            }
+            
+            getBlockedTiles() {
+                const blocked = [];
+                for (let y = 0; y < this.height; y++) {
+                    for (let x = 0; x < this.width; x++) {
+                        const tile = this.tiles[y][x];
+                        if (tile.type === 'water' || tile.type === 'mountain' || 
+                            tile.type === 'copper_ore' || tile.type === 'iron_ore' || 
+                            tile.type === 'diamond_ore') {
+                            blocked.push(tile);
+                        }
+                    }
+                }
+                return blocked;
+            }
+            
+            draw(ctx) {
+                for (let y = 0; y < this.height; y++) {
+                    for (let x = 0; x < this.width; x++) {
+                        this.tiles[y][x].draw(ctx);
+                    }
+                }
+            }
+        }
+        
+        // Tile class
+        class Tile {
+            constructor(x, y, type) {
+                this.x = x * TILE_SIZE;
+                this.y = y * TILE_SIZE;
+                this.width = TILE_SIZE;
+                this.height = TILE_SIZE;
+                this.type = type;
+                this.item = null;
+                this.spawnItem();
+            }
+            
+            spawnItem() {
+                const spawnChances = {
+                    'grass': [['leaf', 0.3], ['flower', 0.1], ['herb', 0.05]],
+                    'forest': [['wood', 0.4], ['leaf', 0.2], ['mushroom', 0.1]],
+                    'mountain': [['stone', 0.5], ['bone', 0.1], ['clay', 0.05]],
+                    'water': [['berry', 0.2], ['flower', 0.1]],
+                    'dirt': [['clay', 0.3], ['herb', 0.1]],
+                    'path': [],
+                    'copper_ore': [['copper', 0.4], ['stone', 0.3]],
+                    'iron_ore': [['iron', 0.4], ['stone', 0.3]],
+                    'diamond_ore': [['diamond', 0.2], ['iron', 0.3], ['stone', 0.2]]
+                };
+                
+                const chances = spawnChances[this.type] || [];
+                for (const [itemName, chance] of chances) {
+                    if (Math.random() < chance) {
+                        this.item = itemName;
+                        break;
+                    }
+                }
+            }
+            
+            draw(ctx) {
+                // Draw tile based on type
+                const color = BIOME_COLORS[this.type] || '#ffffff';
+                ctx.fillStyle = color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Draw border
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+                
+                // Draw item if present
+                if (this.item && ITEMS[this.item]) {
+                    const itemInfo = ITEMS[this.item];
+                    ctx.fillStyle = itemInfo.color;
+                    ctx.beginPath();
+                    ctx.arc(
+                        this.x + this.width / 2,
+                        this.y + this.height / 2,
+                        Math.min(this.width, this.height) / 3,
+                        0,
+                        Math.PI * 2
+                    );
+                    ctx.fill();
+                    
+                    // Draw symbol if available
+                    if (itemInfo.symbol) {
+                        ctx.fillStyle = '#000000';
+                        ctx.font = '16px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(itemInfo.symbol, 
+                                   this.x + this.width / 2, 
+                                   this.y + this.height / 2);
+                    }
+                }
+            }
+        }
+        
+        // NPC class
+        class NPC {
+            constructor(data) {
+                this.id = data.id;
+                this.name = data.name;
+                this.x = data.x * TILE_SIZE;
+                this.y = data.y * TILE_SIZE;
+                this.width = TILE_SIZE;
+                this.height = TILE_SIZE;
+                this.color = data.color;
+                this.dialogues = data.dialogues;
+                this.currentDialogue = data.currentDialogue || 0;
+                this.interactionRange = TILE_SIZE * 2; // How close player needs to be to interact
+            }
+            
+            draw(ctx) {
+                // Draw NPC body
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+                
+                // Draw NPC face (simple)
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x + 8, this.y + 8, 4, 4); // Left eye
+                ctx.fillRect(this.x + 20, this.y + 8, 4, 4); // Right eye
+                
+                // Draw name above NPC
+                ctx.fillStyle = '#ffff00';
+                ctx.font = '10px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.name, 
+                           this.x + this.width / 2, 
+                           this.y - 4);
+            }
+            
+            canInteract(player) {
+                const dx = Math.abs(player.x - this.x);
+                const dy = Math.abs(player.y - this.y);
+                return dx < this.interactionRange && dy < this.interactionRange;
+            }
+            
+            interact() {
+                // Get current dialogue
+                const dialogue = this.dialogues[this.currentDialogue];
+                // Move to next dialogue (loop back to start)
+                this.currentDialogue = (this.currentDialogue + 1) % this.dialogues.length;
+                return dialogue;
+            }
+        }
+        
+        // Player class
+        class Player {
+            constructor(x, y) {
+                this.x = x * TILE_SIZE;
+                this.y = y * TILE_SIZE;
+                this.width = TILE_SIZE;
+                this.height = TILE_SIZE;
+                this.speed = 4;
+                this.inventory = {};
+                this.maxInventorySize = 20;
+                this.fusionSelection = [];
+                this.hunger = 100;
+                this.thirst = 100;
+                this.maxHunger = 100;
+                this.maxThirst = 100;
+                this.hungerDecreaseRate = 0.1;
+                this.thirstDecreaseRate = 0.1;
+                this.lastUpdate = 0;
+            }
+            
+            addItem(itemName, quantity = 1) {
+                if (this.inventory[itemName]) {
+                    this.inventory[itemName] += quantity;
+                } else {
+                    if (Object.keys(this.inventory).length < this.maxInventorySize) {
+                        this.inventory[itemName] = quantity;
+                    } else {
+                        return false; // Inventory full
+                    }
+                }
+                return true;
+            }
+            
+            removeItem(itemName, quantity = 1) {
+                if (this.inventory[itemName] && this.inventory[itemName] >= quantity) {
+                    this.inventory[itemName] -= quantity;
+                    if (this.inventory[itemName] === 0) {
+                        delete this.inventory[itemName];
+                    }
+                    return true;
+                }
+                return false;
+            }
+            
+            canFuse(item1, item2) {
+                if (!this.inventory[item1] || !this.inventory[item2]) return false;
+                if (this.inventory[item1] < 1 || this.inventory[item2] < 1) return false;
+                
+                // Check if fusion recipe exists (order doesn't matter)
+                for (const recipe of FUSION_RECIPES) {
+                    const [req1, req2, result] = recipe;
+                    if ((req1 === item1 && req2 === item2) || 
+                        (req1 === item2 && req2 === item1)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            
+            fuseItems(item1, item2) {
+                if (!this.canFuse(item1, item2)) return null;
+                
+                // Find the result
+                let result = null;
+                for (const recipe of FUSION_RECIPES) {
+                    const [req1, req2, res] = recipe;
+                    if ((req1 === item1 && req2 === item2) || 
+                        (req1 === item2 && req2 === item1)) {
+                        result = res;
+                        break;
+                    }
+                }
+                
+                if (result) {
+                    this.removeItem(item1, 1);
+                    this.removeItem(item2, 1);
+                    this.addItem(result, 1);
+                    return result;
+                }
+                return null;
+            }
+            
+            updateNeeds(timestamp) {
+                if (timestamp - this.lastUpdate > 1000) { // Update every second
+                    this.hunger = Math.max(0, this.hunger - this.hungerDecreaseRate);
+                    this.thirst = Math.max(0, this.thirst - this.thirstDecreaseRate);
+                    this.lastUpdate = timestamp;
+                }
+            }
+            
+            move(dx, dy, blockedTiles) {
+                const newX = this.x + dx * this.speed;
+                const newY = this.y + dy * this.speed;
+                
+                // Create player rectangle for collision detection
+                const playerRect = {
+                    x: newX,
+                    y: newY,
+                    width: this.width,
+                    height: this.height
+                };
+                
+                // Check collisions
+                for (const tile of blockedTiles) {
+                    if (this.rectIntersects(playerRect, tile)) {
+                        return false;
+                    }
+                }
+                
+                this.x = newX;
+                this.y = newY;
+                return true;
+            }
+            
+            rectIntersects(rect1, rect2) {
+                return !(rect1.x + rect1.width < rect2.x ||
+                         rect1.x > rect2.x + rect2.width ||
+                         rect1.y + rect1.height < rect2.y ||
+                         rect1.y > rect2.y + rect2.height);
+            }
+            
+            getRect() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+            
+            draw(ctx) {
+                // Draw player as a simple character (red to stand out)
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Draw eyes
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(this.x + 8, this.y + 8, 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.arc(this.x + 24, this.y + 8, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(this.x + 8, this.y + 8, 1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.arc(this.x + 24, this.y + 8, 1, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // Game class
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.world = new World(WORLD_WIDTH, WORLD_HEIGHT);
+                this.player = new Player(
+                    Math.floor(WORLD_WIDTH / 2),
+                    Math.floor(WORLD_HEIGHT / 2)
+                );
+                this.npcs = NPCS.map(data => new NPC(data));
+                
+                this.showInventory = false;
+                this.showFusionMenu = false;
+                this.message = '';
+                this.messageTimer = 0;
+                this.lastTime = 0;
+                this.fps = 0;
+                this.frames = 0;
+                
+                // Bind event listeners
+                this.bindEvents();
+                
+                // Start game loop
+                requestAnimationFrame(this.gameLoop.bind(this));
+            }
+            
+            bindEvents() {
+                document.addEventListener('keydown', (e) => {
+                    switch (e.key) {
+                        case 'Escape':
+                            this.showInventory = false;
+                            this.showFusionMenu = false;
+                            this.player.fusionSelection = [];
+                            this.hideNPCDialog();
+                            break;
+                        case 'i':
+                        case 'I':
+                            this.showInventory = !this.showInventory;
+                            if (this.showInventory) this.showFusionMenu = false;
+                            break;
+                        case 'f':
+                        case 'F':
+                            this.showFusionMenu = !this.showFusionMenu;
+                            if (this.showFusionMenu) this.showInventory = false;
+                            break;
+                        case 'c':
+                        case 'C':
+                            if (this.showFusionMenu) {
+                                this.attemptFusion();
+                            }
+                            break;
+                        case 'x':
+                        case 'X':
+                            if (this.showFusionMenu) {
+                                this.player.fusionSelection = [];
+                                this.showMessage('Selection cleared');
+                            }
+                            break;
+                    }
+                });
+                
+                // UI button events
+                document.getElementById('close-inventory').addEventListener('click', () => {
+                    this.showInventory = false;
+                });
+                
+                document.getElementById('close-fusion').addEventListener('click', () => {
+                    this.showFusionMenu = false;
+                });
+                
+                document.getElementById('fuse-button').addEventListener('click', () => {
+                    this.attemptFusion();
+                });
+                
+                document.getElementById('clear-button').addEventListener('click', () => {
+                    this.player.fusionSelection = [];
+                    this.showMessage('Selection cleared');
+                });
+                
+                document.getElementById('close-fusion-button').addEventListener('click', () => {
+                    this.showFusionMenu = false;
+                });
+                
+                // Canvas click for item selection in fusion menu
+                this.canvas.addEventListener('click', (e) => {
+                    if (this.showFusionMenu) {
+                        // Handle clicks in fusion menu area (we'll implement this in drawFusionMenu)
+                        // For now, we'll handle it in the draw method
+                    }
+                });
+                
+                // Check for NPC interaction on spacebar
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === ' ') {
+                        this.checkNPCActions();
+                    }
+                });
+            }
+            
+            checkNPCActions() {
+                // Check if player is near any NPC
+                for (const npc of this.npcs) {
+                    if (npc.canInteract(this.player)) {
+                        const dialogue = npc.interact();
+                        this.showNPCDialogue(dialogue);
+                        return; // Only interact with one NPC at a time
+                    }
+                }
+            }
+            
+            attemptFusion() {
+                if (this.player.fusionSelection.length === 2) {
+                    const [item1, item2] = this.player.fusionSelection;
+                    const result = this.player.fuseItems(item1, item2);
+                    if (result) {
+                        this.showMessage(`Fused ${item1} + ${item2} = ${result}!`);
+                    } else {
+                        this.showMessage('Fusion failed!');
+                    }
+                    this.player.fusionSelection = [];
+                } else {
+                    this.showMessage('Select 2 items to fuse!');
+                }
+            }
+            
+            showMessage(text) {
+                this.message = text;
+                this.messageTimer = 180; // 3 seconds at 60 FPS
+            }
+            
+            showNPCDialogue(text) {
+                const dialogEl = document.getElementById('npc-dialog');
+                dialogEl.textContent = text;
+                dialogEl.classList.add('visible');
+                
+                // Hide after 3 seconds
+                setTimeout(() => {
+                    dialogEl.classList.remove('visible');
+                }, 3000);
+            }
+            
+            hideNPCDialog() {
+                document.getElementById('npc-dialog').classList.remove('visible');
+            }
+            
+            update() {
+                const now = performance.now();
+                
+                // Handle continuous movement
+                const keys = {};
+                window.addEventListener('keydown', (e) => { keys[e.key] = true; });
+                window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+                
+                let dx = 0;
+                let dy = 0;
+                if (keys['ArrowRight'] || keys['d'] || keys['D']) dx = 1;
+                if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx = -1;
+                if (keys['ArrowDown'] || keys['s'] || keys['S']) dy = 1;
+                if (keys['ArrowUp'] || keys['w'] || keys['W']) dy = -1;
+                
+                if (dx !== 0 || dy !== 0) {
+                    const blockedTiles = this.world.getBlockedTiles();
+                    const moved = this.player.move(dx, dy, blockedTiles);
+                    
+                    if (moved) {
+                        // Check for item collection
+                        const tile = this.world.getTileAt(this.player.x, this.player.y);
+                        if (tile && tile.item && ITEMS[tile.item]) {
+                            if (this.player.addItem(tile.item)) {
+                                this.showMessage(`Collected ${ITEMS[tile.item].name}!`);
+                                tile.item = null; // Remove item from tile
+                            } else {
+                                this.showMessage('Inventory full!');
+                            }
+                        }
+                    }
+                }
+                
+                // Update player needs
+                this.player.updateNeeds(now);
+                
+                // Update message timer
+                if (this.messageTimer > 0) {
+                    this.messageTimer--;
+                    if (this.messageTimer === 0) {
+                        this.message = '';
+                    }
+                }
+                
+                // Calculate FPS
+                this.frames++;
+                if (now - this.lastTime >= 1000) {
+                    this.fps = this.frames;
+                    this.frames = 0;
+                    this.lastTime = now;
+                }
+            }
+            
+            draw() {
+                // Clear canvas
+                this.ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                
+                // Draw world
+                this.world.draw(this.ctx);
+                
+                // Draw NPCs
+                for (const npc of this.npcs) {
+                    npc.draw(this.ctx);
+                }
+                
+                // Draw player
+                this.player.draw(this.ctx);
+                
+                // UI Drawing
+                // Draw UI panel
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                this.ctx.fillRect(10, 10, 200, 100);
+                this.ctx.strokeStyle = '#000000';
+                this.ctx.lineWidth = 2;
+                this.ctx.strokeRect(10, 10, 200, 100);
+                
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '14px Courier New';
+                this.ctx.fillText(`Position: (${Math.floor(this.player.x / TILE_SIZE)}, ${Math.floor(this.player.y / TILE_SIZE)})`, 20, 30);
+                
+                const tile = this.world.getTileAt(this.player.x, this.player.y);
+                const biomeName = tile ? tile.type : 'Unknown';
+                this.ctx.fillText(`Biome: ${biomeName}`, 20, 50);
+                
+                this.ctx.fillText(`FPS: ${this.fps}`, 20, 70);
+                
+                // Draw stats bars
+                this.drawStatsBar(20, 85, 180, 8, this.player.hunger / this.player.maxHunger, '#ff6b6b');
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '12px Courier New';
+                this.ctx.fillText(`Hunger: ${Math.floor(this.player.hunger)}%`, 20, 100);
+                
+                this.drawStatsBar(20, 110, 180, 8, this.player.thirst / this.player.maxThirst, '#4fc3f7');
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '12px Courier New';
+                this.ctx.fillText(`Thirst: ${Math.floor(this.player.thirst)}%`, 20, 125);
+                
+                // Draw message
+                if (this.message) {
+                    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                    this.ctx.font = '16px Courier New';
+                    this.ctx.textAlign = 'center';
+                    
+                    // Measure text for background
+                    const textWidth = this.ctx.measureText(this.message).width;
+                    const padding = 20;
+                    const bgWidth = textWidth + padding * 2;
+                    const bgHeight = 30;
+                    
+                    this.ctx.fillRect(
+                        (CANVAS_WIDTH - bgWidth) / 2,
+                        CANVAS_HEIGHT - 50,
+                        bgWidth,
+                        bgHeight
+                    );
+                    
+                    this.ctx.fillStyle = '#0f0';
+                    this.ctx.fillText(
+                        this.message,
+                        CANVAS_WIDTH / 2,
+                        CANVAS_HEIGHT - 30
+                    );
+                }
+                
+                // Draw panels if open
+                if (this.showInventory) {
+                    this.drawInventoryPanel();
+                }
+                if (this.showFusionMenu) {
+                    this.drawFusionPanel();
+                }
+            }
+            
+            drawStatsBar(x, y, width, height, fillRatio, color) {
+                // Background
+                this.ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                this.ctx.fillRect(x, y, width, height);
+                
+                // Fill
+                this.ctx.fillStyle = color;
+                this.ctx.fillRect(x, y, width * fillRatio, height);
+                
+                // Border
+                this.ctx.strokeStyle = '#000000';
+                this.ctx.lineWidth = 1;
+                this.ctx.strokeRect(x, y, width, height);
+            }
+            
+            drawInventoryPanel() {
+                const panelWidth = 400;
+                const panelHeight = 500;
+                const panelX = (CANVAS_WIDTH - panelWidth) / 2;
+                const panelY = (CANVAS_HEIGHT - panelHeight) / 2;
+                
+                // Background
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+                this.ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+                this.ctx.strokeStyle = '#000000';
+                this.ctx.lineWidth = 3;
+                this.ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+                
+                // Title
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '24px Courier New';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText('Inventory', panelX + panelWidth / 2, panelY + 40);
+                
+                // Inventory grid
+                const startX = panelX + 20;
+                const startY = panelY + 80;
+                const itemSize = 50;
+                const gap = 10;
+                let x = startX;
+                let y = startY;
+                let col = 0;
+                const cols = Math.floor((panelWidth - 40) / (itemSize + gap));
+                
+                for (const [itemName, quantity] of Object.entries(this.player.inventory)) {
+                    if (quantity > 0 && ITEMS[itemName]) {
+                        const itemInfo = ITEMS[itemName];
+                        
+                        // Item slot
+                        this.ctx.fillStyle = itemInfo.color;
+                        this.ctx.fillRect(x, y, itemSize, itemSize);
+                        this.ctx.strokeStyle = '#000000';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.strokeRect(x, y, itemSize, itemSize);
+                        
+                        // Symbol
+                        if (itemInfo.symbol) {
+                            this.ctx.fillStyle = '#000000';
+                            this.ctx.font = '20px Arial';
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(
+                                itemInfo.symbol,
+                                x + itemSize / 2,
+                                y + itemSize / 2
+                            );
+                        }
+                        
+                        // Label
+                        this.ctx.fillStyle = '#000000';
+                        this.ctx.font = '12px Courier New';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText(itemInfo.name, x + itemSize / 2, y + itemSize + 15);
+                        
+                        // Quantity
+                        this.ctx.fillText(`x${quantity}`, x + itemSize / 2, y + itemSize + 30);
+                        
+                        // Position for next item
+                        x += itemSize + gap;
+                        col++;
+                        if (col >= cols) {
+                            x = startX;
+                            y += itemSize + gap + 40; // Extra space for labels
+                            col = 0;
+                        }
+                        
+                        // Check if we're running out of space
+                        if (y > panelY + panelHeight - 100) break;
+                    }
+                }
+                
+                // Instructions
+                this.ctx.fillStyle = '#666666';
+                this.ctx.font = '12px Courier New';
+                this.ctx.textAlign = 'left';
+                this.ctx.fillText('Click items to select for fusion (F)', panelX + 20, panelY + panelHeight - 20);
+            }
+            
+            drawFusionPanel() {
+                const panelWidth = 500;
+                const panelHeight = 600;
+                const panelX = (CANVAS_WIDTH - panelWidth) / 2;
+                const panelY = (CANVAS_HEIGHT - panelHeight) / 2;
+                
+                // Background
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+                this.ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+                this.ctx.strokeStyle = '#000000';
+                this.ctx.lineWidth = 3;
+                this.ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+                
+                // Title
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '24px Courier New';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText('Fusion Crafting', panelX + panelWidth / 2, panelY + 40);
+                
+                // Available items for selection
+                const startX = panelX + 20;
+                const startY = panelY + 80;
+                const itemSize = 50;
+                const gap = 10;
+                let x = startX;
+                let y = startY;
+                let col = 0;
+                const cols = Math.floor((panelWidth - 40) / (itemSize + gap));
+                
+                for (const [itemName, quantity] of Object.entries(this.player.inventory)) {
+                    if (quantity > 0 && ITEMS[itemName]) {
+                        const itemInfo = ITEMS[itemName];
+                        
+                        // Determine if selected
+                        const isSelected = this.player.fusionSelection.includes(itemName);
+                        
+                        // Item slot background
+                        this.ctx.fillStyle = isSelected ? 
+                            this.lightenColor(itemInfo.color, 0.3) : 
+                            itemInfo.color;
+                        this.ctx.fillRect(x, y, itemSize, itemSize);
+                        this.ctx.strokeStyle = '#000000';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.strokeRect(x, y, itemSize, itemSize);
+                        
+                        // Symbol
+                        if (itemInfo.symbol) {
+                            this.ctx.fillStyle = '#000000';
+                            this.ctx.font = '20px Arial';
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(
+                                itemInfo.symbol,
+                                x + itemSize / 2,
+                                y + itemSize / 2
+                            );
+                        }
+                        
+                        // Label
+                        this.ctx.fillStyle = '#000000';
+                        this.ctx.font = '12px Courier New';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText(itemInfo.name, x + itemSize / 2, y + itemSize + 15);
+                        
+                        // Quantity
+                        this.ctx.fillText(`x${quantity}`, x + itemSize / 2, y + itemSize + 30);
+                        
+                        // Position for next item
+                        x += itemSize + gap;
+                        col++;
+                        if (col >= cols) {
+                            x = startX;
+                            y += itemSize + gap + 40;
+                            col = 0;
+                        }
+                        
+                        // Check if we're running out of space
+                        if (y > panelY + panelHeight - 200) break;
+                    }
+                }
+                
+                // Selected items display
+                const selectedY = panelY + panelHeight - 180;
+                this.ctx.fillStyle = '#000000';
+                this.ctx.font = '18px Courier New';
+                this.ctx.textAlign = 'left';
+                this.ctx.fillText('Selected for fusion:', panelX + 20, selectedY);
+                
+                const selectedStartX = panelX + 20;
+                const selectedStartY = selectedY + 20;
+                const selectedItemSize = 60;
+                const selectedGap = 20;
+                
+                for (let i = 0; i < this.player.fusionSelection.length && i < 2; i++) {
+                    const itemName = this.player.fusionSelection[i];
+                    if (ITEMS[itemName]) {
+                        const itemInfo = ITEMS[itemName];
+                        const itemX = selectedStartX + i * (selectedItemSize + selectedGap);
+                        const itemY = selectedStartY;
+                        
+                        // Item slot
+                        this.ctx.fillStyle = itemInfo.color;
+                        this.ctx.fillRect(itemX, itemY, selectedItemSize, selectedItemSize);
+                        this.ctx.strokeStyle = '#000000';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.strokeRect(itemX, itemY, selectedItemSize, selectedItemSize);
+                        
+                        // Symbol
+                        if (itemInfo.symbol) {
+                            this.ctx.fillStyle = '#000000';
+                            this.ctx.font = '24px Arial';
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(
+                                itemInfo.symbol,
+                                itemX + selectedItemSize / 2,
+                                itemY + selectedItemSize / 2
+                            );
+                        }
+                        
+                        // Label
+                        this.ctx.fillStyle = '#000000';
+                        this.ctx.font = '14px Courier New';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText(itemInfo.name, itemX + selectedItemSize / 2, itemY + selectedItemSize + 20);
+                    }
+                }
+                
+                // Instructions
+                const instrY = panelY + panelHeight - 100;
+                this.ctx.fillStyle = '#666666';
+                this.ctx.font = '14px Courier New';
+                this.ctx.textAlign = 'left';
+                this.ctx.fillText('Click items to select/deselect (max 2)', panelX + 20, instrY);
+                this.ctx.fillText('C: Fuse selected items', panelX + 20, instrY + 20);
+                this.ctx.fillText('X: Clear selection', panelX + 20, instrY + 40);
+                this.ctx.fillText('ESC: Close menu', panelX + 20, instrY + 60);
+                
+                // Show possible fusion result
+                if (this.player.fusionSelection.length === 2) {
+                    const [item1, item2] = this.player.fusionSelection;
+                    let result = null;
+                    for (const recipe of FUSION_RECIPES) {
+                        const [req1, req2, res] = recipe;
+                        if ((req1 === item1 && req2 === item2) || 
+                            (req1 === item2 && req2 === item1)) {
+                            result = res;
+                            break;
+                        }
+                    }
+                    
+                    if (result && ITEMS[result]) {
+                        const resultInfo = ITEMS[result];
+                        const resultX = panelX + panelWidth / 2 - 30;
+                        const resultY = panelY + panelHeight - 90;
+                        
+                        // Result box
+                        this.ctx.fillStyle = resultInfo.color;
+                        this.ctx.fillRect(resultX, resultY, 60, 60);
+                        this.ctx.strokeStyle = '#000000';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.strokeRect(resultX, resultY, 60, 60);
+                        
+                        // Symbol
+                        if (resultInfo.symbol) {
+                            this.ctx.fillStyle = '#000000';
+                            this.ctx.font = '24px Arial';
+                            this.ctx.textAlign = 'center';
+                            this.ctx.textBaseline = 'middle';
+                            this.ctx.fillText(
+                                resultInfo.symbol,
+                                resultX + 30,
+                                resultY + 30
+                            );
+                        }
+                        
+                        // Label
+                        this.ctx.fillStyle = '#000000';
+                        this.ctx.font = '14px Courier New';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText(resultInfo.name, resultX + 30, resultY + 80);
+                        
+                        // Arrow
+                        this.ctx.fillStyle = '#00ff00';
+                        this.ctx.font = '24px Courier New';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText('→', panelX + panelWidth / 2, panelY + panelHeight - 90 + 30);
+                    }
+                }
+            }
+            
+            lightenColor(color, factor) {
+                // Simple color lightening
+                const num = parseInt(color.slice(1), 16);
+                const r = (num >> 16) + Math.floor(255 * factor);
+                const g = ((num >> 8) & 0x00FF) + Math.floor(255 * factor);
+                const b = (num & 0x0000FF) + Math.floor(255 * factor);
+                
+                const newR = Math.min(255, r);
+                const newG = Math.min(255, g);
+                const newB = Math.min(255, b);
+                
+                return `#${((1 << 24) + (newR << 16) + (newG << 8) + newB).toString(16).slice(1)}`;
+            }
+            
+            gameLoop(timestamp) {
+                this.update();
+                this.draw();
+                requestAnimationFrame(this.gameLoop.bind(this));
+            }
+        }
+        
+        // Start the game when the page loads
+        window.addEventListener('load', () => {
+            new Game();
+        });
+    </script>
+</body>
+</html>
